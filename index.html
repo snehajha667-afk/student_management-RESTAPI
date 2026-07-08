@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Grade Lookup</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 750px;
+            margin: 40px auto;
+            background: #f0f2f5;
+            padding: 20px;
+        }
+        h1 { color: #333; text-align: center; }
+        h2 { color: #555; margin-top: 30px; }
+
+        /* Card styling for each section */
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        /* Row of inputs side by side */
+        .row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        input, select {
+            flex: 1;
+            padding: 10px;
+            font-size: 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        /* Button styles */
+        button {
+            padding: 10px 20px;
+            font-size: 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            color: white;
+        }
+        .btn-green  { background: #4CAF50; }
+        .btn-blue   { background: #2196F3; }
+        .btn-red    { background: #f44336; font-size: 12px; padding: 5px 10px; }
+        button:hover { opacity: 0.85; }
+
+        /* Table styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th {
+            background: #4CAF50;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+        td { padding: 12px; border-bottom: 1px solid #eee; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #f9f9f9; }
+
+        /* Message styling */
+        .success { color: green; font-weight: bold; margin: 8px 0; }
+        .error   { color: red;   font-weight: bold; margin: 8px 0; }
+        .info    { color: #555;  margin: 8px 0; }
+    </style>
+</head>
+<body>
+
+<h1>🎓 Student Grade Manager</h1>
+
+<!-- ===== ADD STUDENT SECTION ===== -->
+<div class="card">
+    <h2>➕ Add New Student</h2>
+
+    <!-- Input fields for new student -->
+    <div class="row">
+        <!-- Text input for student name -->
+        <input type="text" id="addName" placeholder="Student Name" />
+
+        <!-- Dropdown for grade selection -->
+        <select id="addGrade">
+            <option value="">Select Grade</option>
+            <option value="A+">A+</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+            <option value="F">F</option>
+        </select>
+
+        <!-- Text input for subject -->
+        <input type="text" id="addSubject" placeholder="Subject" />
+    </div>
+
+    <!-- Button that calls addStudent() function -->
+    <button class="btn-green" onclick="addStudent()">Add Student</button>
+
+    <!-- Message shown after add attempt -->
+    <div id="addMessage"></div>
+</div>
+
+<!-- ===== SEARCH SECTION ===== -->
+<div class="card">
+    <h2>🔍 Search Student</h2>
+    <div class="row">
+        <input type="text" id="nameInput" placeholder="Enter student name..." />
+        <button class="btn-green" onclick="searchStudent()">Search</button>
+        <button class="btn-blue"  onclick="getAllStudents()">Show All</button>
+    </div>
+    <div id="searchMessage"></div>
+</div>
+
+<!-- ===== RESULTS TABLE ===== -->
+<div class="card">
+    <div id="results"></div>
+</div>
+
+<script>
+    const API_URL = "http://localhost:8000";
+
+    // ==============================
+    // ADD STUDENT FUNCTION
+    // ==============================
+    async function addStudent() {
+        // Get values from input fields
+        const name    = document.getElementById("addName").value.trim();
+        const grade   = document.getElementById("addGrade").value;
+        const subject = document.getElementById("addSubject").value.trim();
+        const msgDiv  = document.getElementById("addMessage");
+
+        // Validate - make sure all fields are filled
+        if (!name || !grade || !subject) {
+            msgDiv.innerHTML = '<p class="error">Please fill all fields!</p>';
+            return;
+        }
+
+        try {
+            // Send POST request to backend
+            // method: "POST" tells fetch to send data, not just retrieve
+            // headers: tells backend we are sending JSON data
+            // body: the actual data converted to JSON string
+            const response = await fetch(`${API_URL}/student/add`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"   // Tell backend to expect JSON
+                },
+                body: JSON.stringify({                    // Convert JS object to JSON string
+                    name: name,
+                    grade: grade,
+                    subject: subject
+                })
+            });
+
+            // Parse the response JSON
+            const data = await response.json();
+
+            // If response is not OK (400 duplicate error etc.)
+            if (!response.ok) {
+                msgDiv.innerHTML = `<p class="error">❌ ${data.detail}</p>`;
+                return;
+            }
+
+            // Success - show success message
+            msgDiv.innerHTML = `<p class="success">✅ ${data.message}</p>`;
+
+            // Clear the input fields after successful add
+            document.getElementById("addName").value    = "";
+            document.getElementById("addGrade").value   = "";
+            document.getElementById("addSubject").value = "";
+
+            // Automatically refresh the table to show new student
+            getAllStudents();
+
+        } catch (error) {
+            msgDiv.innerHTML = '<p class="error">Cannot connect to server!</p>';
+        }
+    }
+
+    // ==============================
+    // SEARCH STUDENT FUNCTION
+    // ==============================
+    async function searchStudent() {
+        const name   = document.getElementById("nameInput").value.trim();
+        const msgDiv = document.getElementById("searchMessage");
+
+        if (!name) {
+            msgDiv.innerHTML = '<p class="error">Please enter a student name!</p>';
+            return;
+        }
+
+        msgDiv.innerHTML = '<p class="info">Searching...</p>';
+
+        try {
+            const response = await fetch(`${API_URL}/student/${name}`);
+
+            if (!response.ok) {
+                const err = await response.json();
+                msgDiv.innerHTML = `<p class="error">❌ ${err.detail}</p>`;
+                document.getElementById("results").innerHTML = "";
+                return;
+            }
+
+            const data = await response.json();
+            msgDiv.innerHTML = `<p class="info">Found ${data.length} result(s) for "${name}"</p>`;
+            showTable(data);
+
+        } catch (error) {
+            msgDiv.innerHTML = '<p class="error">Cannot connect to server!</p>';
+        }
+    }
+
+    // ==============================
+    // GET ALL STUDENTS FUNCTION
+    // ==============================
+    async function getAllStudents() {
+        const msgDiv = document.getElementById("searchMessage");
+        msgDiv.innerHTML = '<p class="info">Loading...</p>';
+
+        try {
+            const response = await fetch(`${API_URL}/students`);
+            const data = await response.json();
+            msgDiv.innerHTML = `<p class="info">Showing all ${data.length} students</p>`;
+            showTable(data);
+
+        } catch (error) {
+            msgDiv.innerHTML = '<p class="error">Cannot connect to server!</p>';
+        }
+    }
+
+    // ==============================
+    // DELETE STUDENT FUNCTION
+    // ==============================
+    async function deleteStudent(id) {
+        // Ask user to confirm before deleting
+        if (!confirm("Are you sure you want to delete this student?")) return;
+
+        try {
+            // Send DELETE request with student ID in URL
+            const response = await fetch(`${API_URL}/student/delete/${id}`, {
+                method: "DELETE"    // HTTP DELETE method
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                alert("Error: " + data.detail);
+                return;
+            }
+
+            alert("✅ " + data.message);
+            getAllStudents();   // Refresh table after delete
+
+        } catch (error) {
+            alert("Cannot connect to server!");
+        }
+    }
+
+    // ==============================
+    // SHOW TABLE HELPER FUNCTION
+    // ==============================
+    function showTable(data) {
+        // If no data, show empty message
+        if (data.length === 0) {
+            document.getElementById("results").innerHTML = 
+                '<p class="info">No students found.</p>';
+            return;
+        }
+
+        let html = `
+            <table>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Subject</th>
+                    <th>Grade</th>
+                    <th>Action</th>
+                </tr>
+        `;
+
+        // Loop through each student and add row with delete button
+        data.forEach(student => {
+            html += `
+                <tr>
+                    <td>${student.id}</td>
+                    <td>${student.name}</td>
+                    <td>${student.subject}</td>
+                    <td>${student.grade}</td>
+                    <!-- Delete button passes student ID to deleteStudent() -->
+                    <td>
+                        <button class="btn-red" onclick="deleteStudent(${student.id})">
+                            🗑 Delete
+                        </button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        html += "</table>";
+        document.getElementById("results").innerHTML = html;
+    }
+
+    // Enter key triggers search
+    document.getElementById("nameInput").addEventListener("keypress", function(e) {
+        if (e.key === "Enter") searchStudent();
+    });
+
+    // Load all students when page first opens
+    window.onload = getAllStudents;
+</script>
+
+</body>
+</html>
